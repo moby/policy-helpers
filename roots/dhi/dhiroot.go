@@ -42,6 +42,10 @@ func (d *dhiTrustedMaterial) PublicKeyVerifier(_ string) (root.TimeConstrainedVe
 	return d.dhiVerifier, nil
 }
 
+func (d *dhiTrustedMaterial) PublicKeyVerifiers() []root.TimeConstrainedVerifier {
+	return []root.TimeConstrainedVerifier{d.dhiVerifier}
+}
+
 func (d *dhiTrustedMaterial) TimestampingAuthorities() []root.TimestampingAuthority {
 	return d.fulcio.TimestampingAuthorities()
 }
