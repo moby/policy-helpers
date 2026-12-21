@@ -1,0 +1,51 @@
+name: update-tuf-roots
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 10 * * *'
+
+jobs:
+  update-tuf-roots:
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      -
+        name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      -
+        name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      -
+        name: Update TUF roots
+        uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
+        with:
+          source: .
+          targets: tuf-root
+          provenance: false
+        env:
+          ROOT_SIGNING_VERSION: main
+      -
+        name: Create PR
+        uses: peter-evans/create-pull-request@c0f553fe549906ede9cf27b5156039d195d2ece0 # v8.1.0
+        with:
+          branch: bot/update-tuf-roots
+          add-paths: |
+            Dockerfile
+            roots/tuf-root
+          commit-message: "chore: update TUF roots"
+          signoff: true
+          delete-branch: true
+          title: "chore: update TUF roots"
+          body: |
+            Refresh the embedded TUF roots from [sigstore/root-signing](https://github.com/sigstore/root-signing).
