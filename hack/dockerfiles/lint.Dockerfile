@@ -1,10 +1,14 @@
 # syntax=docker/dockerfile:1
 
 ARG GO_VERSION=1.27
+# renovate: datasource=docker depName=alpine
 ARG ALPINE_VERSION=3.25
+# renovate: datasource=docker depName=tonistiigi/xx
 ARG XX_VERSION=1.10.0
+# renovate: datasource=github-releases depName=golangci/golangci-lint
 ARG GOLANGCI_LINT_VERSION=v2.14.0
 ARG GOLANGCI_FROM_SOURCE=false
+# renovate: datasource=github-tags depName=crazy-max/gopls-analyzers
 ARG GOPLS_ANALYZERS_VERSION=v0.3.0
 
 FROM --platform=$BUILDPLATFORM golang:${GO_VERSION}-alpine${ALPINE_VERSION} AS golang-base
