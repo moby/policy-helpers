@@ -9,7 +9,7 @@ ARG XX_VERSION=1.10.0
 ARG GOLANGCI_LINT_VERSION=v2.14.0
 ARG GOLANGCI_FROM_SOURCE=false
 # renovate: datasource=github-tags depName=crazy-max/gopls-analyzers
-ARG GOPLS_ANALYZERS_VERSION=v0.3.0
+ARG GOPLS_ANALYZERS_VERSION=v0.4.0
 
 FROM --platform=$BUILDPLATFORM golang:${GO_VERSION}-alpine${ALPINE_VERSION} AS golang-base
 FROM --platform=$BUILDPLATFORM tonistiigi/xx:${XX_VERSION} AS xx
