@@ -1,9 +1,9 @@
 # syntax=docker/dockerfile:1
 
-ARG GO_VERSION=1.25
-ARG ALPINE_VERSION=3.22
-ARG XX_VERSION=1.8.0
-ARG GOLANGCI_LINT_VERSION=v2.1.5
+ARG GO_VERSION=1.27
+ARG ALPINE_VERSION=3.25
+ARG XX_VERSION=1.10.0
+ARG GOLANGCI_LINT_VERSION=v2.14.0
 ARG GOLANGCI_FROM_SOURCE=false
 ARG GOPLS_VERSION=v0.33.0
 # GOPLS_ANALYZERS defines gopls analyzers to be run. disabled by default: deprecated simplifyrange unusedfunc unusedvariable
