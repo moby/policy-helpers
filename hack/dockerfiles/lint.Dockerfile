@@ -5,9 +5,7 @@ ARG ALPINE_VERSION=3.25
 ARG XX_VERSION=1.10.0
 ARG GOLANGCI_LINT_VERSION=v2.14.0
 ARG GOLANGCI_FROM_SOURCE=false
-ARG GOPLS_VERSION=v0.33.0
-# GOPLS_ANALYZERS defines gopls analyzers to be run. disabled by default: deprecated simplifyrange unusedfunc unusedvariable
-ARG GOPLS_ANALYZERS="embeddirective fillreturns infertypeargs maprange modernize nonewvars noresultvalues simplifycompositelit simplifyslice unusedparams yield"
+ARG GOPLS_ANALYZERS_VERSION=v0.3.0
 
 FROM --platform=$BUILDPLATFORM golang:${GO_VERSION}-alpine${ALPINE_VERSION} AS golang-base
 FROM --platform=$BUILDPLATFORM tonistiigi/xx:${XX_VERSION} AS xx
@@ -58,49 +56,42 @@ EOF
 
 FROM golangci-verify-${GOLANGCI_FROM_SOURCE} AS golangci-verify
 
-FROM golang-base AS gopls
-RUN apk add --no-cache git
-ARG GOPLS_VERSION
-WORKDIR /src
-RUN git clone https://github.com/golang/tools.git && \
-  cd tools && git checkout ${GOPLS_VERSION}
-WORKDIR tools/gopls
-ARG GOPLS_ANALYZERS
-RUN <<'EOF'
-  set -ex
-  mkdir -p /out
-  for analyzer in ${GOPLS_ANALYZERS}; do
-    mkdir -p internal/cmd/$analyzer
-    cat <<eot > internal/cmd/$analyzer/main.go
-package main
+FROM golang-base AS gopls-analyzers
+ARG GOPLS_ANALYZERS_VERSION
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/ \
+  GOBIN=/out go install github.com/crazy-max/gopls-analyzers/cmd/gopls-analyzers@${GOPLS_ANALYZERS_VERSION}
 
-import (
-	"golang.org/x/tools/go/analysis/singlechecker"
-	analyzer "golang.org/x/tools/gopls/internal/analysis/$analyzer"
-)
-
-func main() { singlechecker.Main(analyzer.Analyzer) }
-eot
-    echo "Analyzing with ${analyzer}..."
-    go build -o /out/$analyzer ./internal/cmd/$analyzer
-  done
-EOF
-
-FROM golang-base AS gopls-analyze
+FROM golang-base AS gopls-base
 COPY --link --from=xx / /
-ARG GOPLS_ANALYZERS
+COPY --link --from=gopls-analyzers /out/gopls-analyzers /usr/bin/
 ARG TARGETNAME
 ARG TARGETPLATFORM
 WORKDIR /go/src/github.com/moby/policy-helpers
+RUN xx-go --wrap
+
+FROM gopls-base AS gopls-analyze
 RUN --mount=target=. \
   --mount=target=/root/.cache,type=cache,id=lint-cache-${TARGETNAME}-${TARGETPLATFORM} \
-  --mount=target=/gopls-analyzers,from=gopls,source=/out <<EOF
-  set -ex
-  xx-go --wrap
-  for analyzer in ${GOPLS_ANALYZERS}; do
-    go vet -vettool=/gopls-analyzers/$analyzer ./...
+  gopls-analyzers -list-analyzers && \
+  go vet -vettool=/usr/bin/gopls-analyzers -exclude-generated ./...
+
+FROM gopls-base AS gopls-fix-run
+RUN apk add --no-cache git
+RUN --mount=target=.,rw \
+  --mount=target=/root/.cache,type=cache,id=lint-cache-${TARGETNAME}-${TARGETPLATFORM} <<EOF
+  set -e
+  git add -A
+  gopls-analyzers -fix -exclude-generated ./...
+  mkdir /out
+  git diff --name-only | while read -r file; do
+    mkdir -p "/out/$(dirname "$file")"
+    cp "$file" "/out/$file"
   done
 EOF
+
+FROM scratch AS gopls-fix
+COPY --from=gopls-fix-run /out /
 
 FROM scratch
 COPY --link --from=golangci-lint /golangci-lint.done /
